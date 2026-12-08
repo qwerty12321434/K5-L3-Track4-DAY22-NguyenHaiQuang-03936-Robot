@@ -126,8 +126,30 @@ def backproject(depth, K):
     Pixel (v, u) with depth z maps to x = (u - cx) z / fx, y = (v - cy) z / fy, z.
     Points are returned in row-major pixel order.
     """
-    # TODO 1: write your code here (see README).
-    raise NotImplementedError("TODO 1")
+    depth = np.asarray(depth)
+
+    # 1. Keep finite pixels with positive depth
+    valid = np.isfinite(depth) & (depth > 0)
+
+    # Get row (v) and column (u) indices
+    v, u = np.nonzero(valid)
+
+    # 2. Get depth values and camera intrinsics
+    z = depth[v, u]
+
+    fx = K[0, 0]
+    fy = K[1, 1]
+    cx = K[0, 2]
+    cy = K[1, 2]
+
+    # 3. Back-project pixels into 3D camera coordinates
+    x = (u - cx) * z / fx
+    y = (v - cy) * z / fy
+
+    # Return points with shape (N, 3)
+    points = np.stack((x, y, z), axis=1)
+
+    return points
 
 
 def project_points(points_cam, K, shape):
@@ -136,8 +158,46 @@ def project_points(points_cam, K, shape):
     Only points with z > 0 are used; u = round(fx x / z + cx), v = round(fy y / z + cy) must fall
     inside the image.
     """
-    # TODO 2: write your code here (see README).
-    raise NotImplementedError("TODO 2")
+    H, W = shape
+
+    # Initialize depth image with infinity
+    depth = np.full((H, W), np.inf, dtype=float)
+
+    # 1. Keep points with positive z
+    points_cam = np.asarray(points_cam)
+    z = points_cam[:, 2]
+
+    valid = z > 0
+    points = points_cam[valid]
+
+    x = points[:, 0]
+    y = points[:, 1]
+    z = points[:, 2]
+
+    # Get camera intrinsics
+    fx = K[0, 0]
+    fy = K[1, 1]
+    cx = K[0, 2]
+    cy = K[1, 2]
+
+    # 2. Project 3D points to image coordinates
+    u = np.rint(fx * x / z + cx).astype(int)
+    v = np.rint(fy * y / z + cy).astype(int)
+
+    # Keep points inside image boundaries
+    inside = (u >= 0) & (u < W) & (v >= 0) & (v < H)
+
+    u = u[inside]
+    v = v[inside]
+    z = z[inside]
+
+    # 3. Z-buffer: keep the smallest depth for each pixel
+    np.minimum.at(depth, (v, u), z)
+
+    # Replace infinity (empty pixels) with zero
+    depth[np.isinf(depth)] = 0
+
+    return depth
 
 
 def sparse_lidar_like(depth, K, row_step=6, col_step=2):
