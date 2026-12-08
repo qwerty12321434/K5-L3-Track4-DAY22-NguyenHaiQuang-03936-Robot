@@ -88,6 +88,39 @@ Lượt chấm riêng trong `ground_choice.json` cho thấy cấu hình đề xu
 
 ## Bonus (nếu làm)
 
+### Depth Anything V2 trên MuJoCo
+
+Hai bản Small được chạy trên CPU với cùng ảnh seed 0 và 69.870 pixel GT hợp lệ. Bản Relative Small dự đoán đại lượng dạng nghịch đảo độ sâu. Bản Metric Indoor Small trả độ sâu theo mét.
+
+| Mô hình | Cách căn | AbsRel | RMSE depth (m) | δ1 |
+|---|---|---:|---:|---:|
+| Relative Small | none | 1.0686 | 13.0523 | 0.0417 |
+| Relative Small | median | 2.3095 | 34.4778 | 0.2754 |
+| Relative Small | lsq_depth | 0.7322 | 2.7266 | 0.2227 |
+| Relative Small | lsq_disparity | 0.0661 | 0.4375 | 0.9979 |
+| Metric Indoor Small | none | 0.2487 | 1.0610 | 0.4349 |
+| Metric Indoor Small | median | 0.1267 | 1.1109 | 0.7058 |
+| Metric Indoor Small | lsq_depth | 0.1394 | 0.6601 | 0.8834 |
+| Metric Indoor Small | lsq_disparity | 0.1625 | 1.2784 | 0.6777 |
+
+Với Relative Small, căn cả hệ số nhân và độ dời trong disparity cho AbsRel thấp nhất (0.0661), so với 0.0397 của predictor `relative` giả lập khi dùng cùng cách căn. Median scaling sau phép nghịch đảo làm AbsRel và RMSE tăng dù δ1 tăng. Một cơ chế có thể giải thích kết quả là disparity gần 0 trở thành depth rất lớn khi lấy nghịch đảo, sau đó bị khuếch đại bởi hệ số median 5.4278. Phép căn `lsq_disparity` xử lý độ dời trước khi lấy nghịch đảo.
+
+Với Metric Indoor Small, hàng `none` đo đầu ra trực tiếp theo mét. So với predictor `noisy` giả lập ở hàng `none`, mô hình có AbsRel cao hơn (0.2487 so với 0.2000) nhưng RMSE thấp hơn (1.0610 m so với 1.1610 m). Median scaling cho AbsRel thấp nhất của bản metric, còn `lsq_depth` cho RMSE thấp nhất. Các hàng căn chỉnh đều sử dụng GT. Predictor giả lập được tạo từ GT theo dạng sai lệch đã biết. Cảnh MuJoCo màu phẳng và chỉ có một seed trong lượt bonus này, nên các kết quả mô tả cảnh thử nghiệm cụ thể.
+
+### Depth Anything V2 Relative trên TUM RGB-D
+
+Dùng 8 khung `freiburg1_xyz` ở độ phân giải 240 × 320. Ở mỗi mật độ, căn scale/shift của mô hình trên các pixel depth thưa trong không gian disparity, rồi chấm cả ba phương pháp trên các pixel hợp lệ chưa được dùng làm đầu vào. Mỗi ô ghi **RMSE depth / XYZ p95**, tính bằng mét.
+
+| Phương pháp | 1% điểm đầu vào | 5% điểm đầu vào | 10% điểm đầu vào |
+|---|---:|---:|---:|
+| nearest | 0.1455 / 0.1416 | 0.0917 / 0.0537 | 0.0718 / 0.0329 |
+| linear | 0.1268 / 0.2621 | 0.0811 / 0.1179 | 0.0639 / 0.0718 |
+| hf_sparse_aligned | 0.1328 / 0.2806 | 0.1336 / 0.2824 | 0.1346 / 0.2867 |
+
+Ở mật độ 1%, mô hình giảm RMSE so với `nearest` (0.1328 m so với 0.1455 m), trong khi `linear` đạt RMSE thấp nhất (0.1268 m). XYZ p95 của mô hình cao hơn cả hai phép nội suy ở mọi mật độ. Từ 1% lên 10%, sai số của hai phương pháp nội suy giảm rõ, còn RMSE và XYZ p95 của mô hình gần như giữ nguyên. Điểm depth bổ sung giúp ước lượng phép căn toàn ảnh nhưng phép biến đổi chỉ có hai tham số, nên các sai lệch cục bộ trong dự đoán vẫn còn. Nếu ưu tiên XYZ p95 trên 8 khung này, `nearest` cho kết quả tốt nhất ở cả ba mức.
+
+Nguồn số liệu: `src/robot/results/depth_hf.json`, `src/robot/results/depth_hf_metric.json`, `src/robot/results/tum_hf.csv` và `src/robot/results/tum_hf.json`.
+
 ## Dùng AI
 
 Dùng AI để giải thích và gợi ý kiểm thử từng TODO soạn bản nháp báo cáo từ các tệp kết quả. Phần triển khai TODO và lượt chạy chính do học viên thực hiện. AI hỗ trợ chạy thêm cấu hình đã chọn trên seed 5–9 để ghi `ground_choice.json`.
